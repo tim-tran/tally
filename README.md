@@ -16,7 +16,7 @@ Example: the shop makes two sales, $100 and $50. The processor keeps $3.20 and $
 3. Transactions that were unable to be explained by the rules are given to an AI agent to resolve. The AI agent proposes explanations.
 4. A human reviewer accepts or rejects the AI agent's explanations.
 
-Every transaction is added to a double-entry ledger. Only approved fixes are added to the ledger. The AI Agent never updates the ledger without approval. A human-curated eval test suite measures the AI's effectiveness. The transactions and review interface are viewed in the web browser.
+Transactions that the rules fully explain are added to a double-entry ledger automatically. The AI agent's fixes are added only after a person approves them. A human-curated eval test suite measures the AI's effectiveness. The transactions and review interface are viewed in the web browser.
 
 ## Scenario
 One shop, one payment processor (2.9% + 30 cents per sale), one bank account. All data is invented.
@@ -36,7 +36,8 @@ In:
 - Plain-code matching for the easy cases (fees follow a formula, no AI needed)
 - Agent that proposes a cause and a fix for the rest; it can only propose
 - React + TypeScript exceptions screen: approve or reject each proposal
-- Double-entry ledger; only approved fixes are recorded
+- Double-entry ledger; rule-explained transactions are recorded automatically, agent fixes only once approved
+- Read-only ledger page
 - Evals: planted messy cases plus a held-out set never tuned against; report correct matches and wrong fixes
 - OpenTelemetry tracing and metrics
 - Docker, deployed to AWS (deploy a bare skeleton in weeks 1-2)
