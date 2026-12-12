@@ -1,6 +1,6 @@
 # Setting up the server
 
-These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over plain HTTP.
+These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over plain HTTP. HTTPS through Caddy and automatic deployment are not set up yet, so nothing answers on port 443.
 
 Run commands on your own computer, from the root of this repository, unless a step says "on the server". Keep keys, the account number and the plan's end date out of this repository.
 
@@ -44,7 +44,7 @@ Without this step, the address changes when the server is stopped and started.
 1. Open **EC2 > Elastic IPs > Allocate Elastic IP address** and allocate one.
 2. Select it, choose **Actions > Associate Elastic IP address**, and pick the `tally` instance.
 
-Save the address for the commands below, replacing the example:
+Save the address for the commands below, replacing the example. Set it again whenever you open a new terminal:
 
 ```bash
 SERVER=203.0.113.10
@@ -62,7 +62,7 @@ SSH shows the server's fingerprint and asks whether to continue. Compare it with
 
 If you rebuilt the server and kept its address, SSH warns that the identity has changed. Remove the old one with `ssh-keygen -R $SERVER`, then connect again.
 
-Back on your computer, check that a password login is refused:
+Type `exit` to return to your computer, then check that a password login is refused:
 
 ```bash
 ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive ubuntu@$SERVER
@@ -96,8 +96,10 @@ scp -i ~/.ssh/tally compose.yaml ubuntu@$SERVER:tally/
 Find the version to run. It is the newest commit on `main` whose CI run has passed, because that run publishes the image:
 
 ```bash
-git fetch && git rev-parse origin/main
+gh run list --workflow CI --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
 ```
+
+Without the GitHub CLI, open the repository's **Actions** tab and copy the full commit from the newest passing run on `main`.
 
 Connect again. On the server, create the secret key and set the version, replacing `COMMIT` with the full commit:
 
