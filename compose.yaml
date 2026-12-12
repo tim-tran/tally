@@ -1,0 +1,17 @@
+# Runs Tally on its server. See docs/server.md for the steps.
+# The values come from a .env file beside this one, which exists only on the server.
+
+name: tally
+
+services:
+  app:
+    image: ghcr.io/tim-tran/tally:${TALLY_VERSION:?set it in .env to the commit to run}
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set it in .env}
+    ports:
+      - "80:3000"
+    # Start again after a crash or a server restart, unless it was stopped on purpose.
+    restart: unless-stopped
+    # Docker's default log grows until the disk is full. This one discards old entries.
+    logging:
+      driver: local
