@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Check that a running copy of Tally responds. Fails if either address is wrong.
+#
+#   bin/smoke http://localhost:3000
+
+if [ $# -ne 1 ]; then
+  echo "Usage: bin/smoke ADDRESS" >&2
+  exit 2
+fi
+
+address="${1%/}"
+failed=0
+
+# check PATH [TEXT]: expect a 200, and TEXT somewhere in the page if given.
+check() {
+  local path="$1" text="${2:-}" response status
+
+  # Redirects are not followed, so anything other than a direct 200 fails.
+  # The status is added as a last line, after the page itself.
+  if ! response=$(curl --silent --show-error --max-time 10 --write-out '\n%{http_code}' "$address$path"); then
+    echo "FAIL  $path could not be fetched"
+    failed=1
+    return
+  fi
+  status="${response##*$'\n'}"
+
+  if [ "$status" != 200 ]; then
+    echo "FAIL  $path returned $status, expected 200"
+    failed=1
+  elif [[ "$response" != *"$text"* ]]; then
+    echo "FAIL  $path does not contain \"$text\""
+    failed=1
+  else
+    echo "ok    $path"
+  fi
+}
+
+# A proxy can answer 200 without reaching Tally, so look for Tally's own words.
+check / "Tally matches"
+check /up
+
+exit $failed

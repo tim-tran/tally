@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Check that an image refuses to start without its secret key.
+#
+#   bin/smoke-image tally
+
+if [ $# -ne 1 ]; then
+  echo "Usage: bin/smoke-image IMAGE" >&2
+  exit 2
+fi
+
+container=$(docker run --detach "$1") || exit 1
+trap 'docker rm --force "$container" >/dev/null' EXIT
+
+# An image without the check would keep running, so stop waiting after 30 seconds.
+for _ in {1..30}; do
+  running=$(docker inspect --format '{{.State.Running}}' "$container")
+  [ "$running" = false ] && break
+  sleep 1
+done
+
+exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$container")
+logs=$(docker logs "$container" 2>&1)
+
+if [ "$running" != false ]; then
+  echo "FAIL  the image started without a secret key"
+  exit 1
+elif [ "$exit_code" = 0 ] || [[ "$logs" != *"SECRET_KEY_BASE is missing"* ]]; then
+  echo "FAIL  the image stopped (exit code $exit_code) without saying the secret key is missing"
+  exit 1
+fi
+
+echo "ok    the image refuses to start without a secret key"

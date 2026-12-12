@@ -47,6 +47,21 @@ Out: live bank connections, multiple currencies, multiple users, payroll review.
 ## Stack
 Rails, PostgreSQL, Sidekiq, REST API, React, TypeScript, Docker, AWS, OpenTelemetry.
 
+## Running locally
+You need Docker. This builds the production image and starts Tally at http://localhost:3000:
+
+```bash
+bin/start
+```
+
+The other commands:
+
+| Command | What it does |
+|---|---|
+| `bin/ci` | Runs the tests, style checks and security scans. Needs the Ruby version in `.ruby-version`. |
+| `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly. |
+| `bin/smoke-image tally` | Checks that the image refuses to start without its secret key. |
+
 ## Stretch goals (in order)
 1. Kafka live feed: duplicates, out-of-order events, bad messages set aside, replay without double-posting.
 2. Rules learned from approvals, month-end report.
