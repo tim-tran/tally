@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Tests, style and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bin/ci
+
+  image:
+    name: Image
+    # Jobs run side by side unless told to wait. Without this, an image could be
+    # published while its tests or security scans were failing.
+    needs: checks
+    # Build on ARM to match the server.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: |
+          docker build --tag "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            .
+
+      - name: Check that it needs its secret key
+        run: bin/smoke-image "$IMAGE"
+
+      - name: Start it
+        run: |
+          SECRET_KEY_BASE=$(openssl rand -hex 64)
+          export SECRET_KEY_BASE
+          docker run --detach --name tally --env SECRET_KEY_BASE --publish 127.0.0.1:3000:3000 "$IMAGE"
+          # Wait for the server to accept requests before checking its pages.
+          curl --silent --show-error --output /dev/null --max-time 5 \
+            --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/up
+
+      - name: Check that it responds
+        run: bin/smoke http://localhost:3000
+
+      - name: Show the app's log
+        if: failure()
+        run: docker logs tally
+
+      # Push the image that was just checked. A rebuild could differ from it.
+      - name: Publish the image
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
