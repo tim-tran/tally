@@ -40,7 +40,7 @@ In:
 - Read-only ledger page
 - Evals: planted messy cases plus a held-out set never tuned against; report correct matches and wrong fixes
 - OpenTelemetry tracing and metrics
-- Docker, deployed to AWS (deploy a bare skeleton in weeks 1-2)
+- Docker, deployed to AWS
 
 Out: live bank connections, multiple currencies, multiple users, payroll review.
 
