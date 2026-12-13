@@ -8,7 +8,7 @@ Run commands on your own computer, from the root of this repository, unless a st
 
 1. Sign up for AWS and choose the **Free plan**. It ends after six months, or earlier if its credits run out. Note the end date somewhere private.
 2. Turn on multi-factor sign-in for the root user, under **Security credentials**.
-3. Switch the region, at the top right of the console, to **Canada (Central) ca-central-1**. Each region is separate, so check this first if something seems to be missing later.
+3. Switch the region, at the top right of the console, to **US East (Ohio) us-east-2**. Check it again just before launching the server, because a server can't be moved to another region afterwards. Each region is separate, so also check this first if something seems to be missing later.
 
 ## 2. Create an SSH key
 
