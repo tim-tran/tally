@@ -36,6 +36,7 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+/compose.yaml
 
 # Ignore documentation and local notes, which the app does not need.
 /docs

@@ -62,6 +62,9 @@ The other commands:
 | `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly. |
 | `bin/smoke-image tally` | Checks that the image refuses to start without its secret key. |
 
+## Running on a server
+[Setting up the server](docs/server.md) covers creating the server and starting Tally on it.
+
 ## Stretch goals (in order)
 1. Kafka live feed: duplicates, out-of-order events, bad messages set aside, replay without double-posting.
 2. Rules learned from approvals, month-end report.
