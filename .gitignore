@@ -9,3 +9,4 @@
 /tmp/*
 !/tmp/.keep
 /public/assets
+/.server.local.sh
