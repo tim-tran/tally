@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Run a published version of Tally on its server, using the Compose file and Caddyfile from this checkout.
+# Waits until the app responds. Use bin/smoke afterwards to check its pages.
+#
+#   bin/deploy SERVER COMMIT
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ $# -ne 2 ]; then
+  echo "Usage: bin/deploy SERVER COMMIT" >&2
+  exit 2
+fi
+
+server="$1"
+version="$2"
+
+if [[ ! "$version" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "COMMIT must be a full commit, not \"$version\"" >&2
+  exit 2
+fi
+
+# Refuse a server whose identity is not already known, and fail instead of asking questions.
+ssh_options=(-o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=10)
+
+scp "${ssh_options[@]}" compose.yaml Caddyfile "ubuntu@$server:tally/"
+
+# Everything up to REMOTE runs on the server, with the version as $1.
+ssh "${ssh_options[@]}" "ubuntu@$server" bash -s -- "$version" <<'REMOTE'
+set -euo pipefail
+cd ~/tally
+
+# Download first. If this fails, the containers keep running as they were.
+TALLY_VERSION="$1" docker compose pull --quiet app
+
+# Save the version, so that running Compose by hand later uses the same one.
+# The new file replaces the old one in a single step, so the secret key can't be lost halfway.
+(
+  umask 077
+  grep -v '^TALLY_VERSION=' .env > .env.new
+  echo "TALLY_VERSION=$1" >> .env.new
+)
+mv .env.new .env
+
+docker compose up --detach
+# Caddy reads its configuration only when it starts.
+docker compose restart caddy
+
+# Delete every image that no container uses. An older version can be downloaded again.
+docker image prune --all --force
+REMOTE
+
+# Caddy answers with an error until the app has started.
+curl --silent --show-error --fail --output /dev/null --max-time 5 \
+  --retry 30 --retry-delay 1 --retry-all-errors "https://$server/up"
