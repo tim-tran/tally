@@ -4,14 +4,32 @@
 name: tally
 
 services:
+  # The only container reachable from outside. It handles HTTPS and passes requests to the app.
+  caddy:
+    image: caddy:2.11
+    environment:
+      TALLY_ADDRESS: ${TALLY_ADDRESS:?set it in .env to the public address of the server}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the certificate and its private key, so that a new container does not need new ones.
+      - caddy_data:/data
+    restart: unless-stopped
+    logging:
+      driver: local
+
+  # No ports are published, so only Caddy can reach the app, at app:3000.
   app:
     image: ghcr.io/tim-tran/tally:${TALLY_VERSION:?set it in .env to the commit to run}
     environment:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set it in .env}
-    ports:
-      - "80:3000"
     # Start again after a crash or a server restart, unless it was stopped on purpose.
     restart: unless-stopped
     # Docker's default log grows until the disk is full. This one discards old entries.
     logging:
       driver: local
+
+volumes:
+  caddy_data:

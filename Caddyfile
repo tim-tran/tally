@@ -1,0 +1,17 @@
+{
+	# Browsers don't send a SNI for IP addresses, so without this, Caddy will
+	# guess the SNI based on the address the connection was made to. Since
+	# Caddy is running in a container, the address will be the container's
+	# IP address. We want to use Tally's IP address instead.
+	default_sni {$TALLY_ADDRESS}
+}
+
+{$TALLY_ADDRESS} {
+	reverse_proxy app:3000
+	# Must set the default issuer because default issuer is self-signed for IP addresses.
+	tls {
+		issuer acme {
+			profile shortlived # Let's Encrypt only issues IP address certificates under this profile
+		}
+	}
+}

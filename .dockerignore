@@ -37,6 +37,7 @@
 /.dockerignore
 /Dockerfile*
 /compose.yaml
+/Caddyfile
 
 # Ignore documentation and local notes, which the app does not need.
 /docs
