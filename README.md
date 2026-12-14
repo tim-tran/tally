@@ -63,7 +63,7 @@ The other commands:
 | `bin/smoke-image tally` | Checks that the image refuses to start without its secret key. |
 
 ## Running on a server
-[Setting up the server](docs/server.md) covers creating the server and starting Tally on it.
+[Setting up the server](docs/server.md) covers creating the server, starting Tally on it, deploying automatically and returning to an earlier version. Merging to `main` deploys with `bin/deploy`.
 
 ## Stretch goals (in order)
 1. Kafka live feed: duplicates, out-of-order events, bad messages set aside, replay without double-posting.

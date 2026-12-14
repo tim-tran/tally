@@ -8,6 +8,14 @@ on:
 permissions:
   contents: read
 
+# On main, one run finishes before the next starts. If only the deployments took turns, a slow
+# older run could deploy after a newer one and undo it. Pull request runs don't wait, because each
+# has a group of its own.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  # Keep every waiting run. By default, a new one cancels the one already waiting.
+  queue: max
+
 jobs:
   checks:
     name: Tests, style and security
@@ -70,3 +78,33 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+
+  deploy:
+    name: Deploy
+    needs: image
+    # Pushes only trigger this workflow on main.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the secrets below, and gives them only to runs on main.
+    environment: production
+    env:
+      TALLY_ADDRESS: ${{ secrets.TALLY_ADDRESS }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Add the SSH key and the server's identity
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy this commit
+        run: bin/deploy "$TALLY_ADDRESS" "$GITHUB_SHA"
+
+      - name: Check the live page
+        run: bin/smoke "https://$TALLY_ADDRESS"

@@ -1,6 +1,6 @@
 # Setting up the server
 
-These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over HTTPS. Automatic deployment is not set up yet.
+These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over HTTPS, and merging a change to `main` updates it.
 
 Run commands on your own computer, from the root of this repository, unless a step says "on the server". Keep keys, the account number and the plan's end date out of this repository.
 
@@ -160,6 +160,79 @@ Wait a minute, then run `bin/smoke https://$SERVER` again without logging in to 
 
 The certificate and its private key are in a Docker volume named `tally_caddy_data`. Do not run `docker compose down --volumes`, which deletes it. Let's Encrypt issues at most five certificates a week for the same address, so deleting it repeatedly can leave the page without one.
 
-## Running another version
+## 10. Let GitHub deploy
 
-Change `TALLY_VERSION` in `~/tally/.env` on the server, then run `docker compose up --detach` in that folder. If `compose.yaml` or `Caddyfile` has changed too, copy both again first, as in step 7. After changing `Caddyfile`, also run `docker compose restart caddy`, because Caddy reads it only when it starts.
+After this step, each merge to `main` deploys itself. GitHub gets its own SSH key, so its access can be removed without affecting yours.
+
+Create the key. It has no passphrase, because nobody is there to type one during a deployment:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/tally-deploy -C tally-deploy
+```
+
+Allow it on the server. `restrict` turns off extras that a deployment does not need, such as port forwarding. The key can still run any command as `ubuntu`, so treat it as full access to the server:
+
+```bash
+echo "restrict $(cat ~/.ssh/tally-deploy.pub)" | ssh -i ~/.ssh/tally ubuntu@$SERVER 'cat >> ~/.ssh/authorized_keys'
+```
+
+Check that the new key works by itself. This should list the two containers:
+
+```bash
+ssh -i ~/.ssh/tally-deploy -o IdentitiesOnly=yes ubuntu@$SERVER docker ps
+```
+
+Create a GitHub environment named `production` that only `main` can use. Secrets stored in it can't be read by a workflow on another branch:
+
+```bash
+gh api --method PUT 'repos/{owner}/{repo}/environments/production' --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+gh api --method POST 'repos/{owner}/{repo}/environments/production/deployment-branch-policies' -f name=main
+```
+
+Add the three secrets. The last one is the server's identity, which you checked in step 5. Deployments stop if the server does not match it:
+
+```bash
+gh secret set TALLY_ADDRESS --env production --body "$SERVER"
+gh secret set SSH_KEY --env production < ~/.ssh/tally-deploy
+ssh-keygen -F $SERVER | grep ssh-ed25519 | gh secret set SSH_KNOWN_HOSTS --env production
+```
+
+`gh secret list --env production` should show all three. Then delete your copy of the private key, because only GitHub needs it:
+
+```bash
+rm ~/.ssh/tally-deploy
+```
+
+If you rebuild the server, repeat this step with a new key after checking the new identity in step 5. The environment already exists, so skip creating it.
+
+### Removing GitHub's access
+
+This deletes only the deployment key. Your own key keeps working:
+
+```bash
+ssh -i ~/.ssh/tally ubuntu@$SERVER "sed -i '/ tally-deploy\$/d' ~/.ssh/authorized_keys"
+```
+
+To replace the key, remove the old one and repeat this step from the beginning.
+
+## Returning to the last good version
+
+A failed **Deploy** job means the new version may be live but broken. Nothing is undone automatically.
+
+1. Open the repository's **Actions** tab, choose **CI**, and find the newest run on `main` from before the problem whose **Deploy** job passed.
+2. Open that run, point at **Deploy** in the list of jobs, and choose the re-run button beside it. This deploys that run's commit again, with its own Compose file and Caddyfile, and checks the live page.
+3. Revert the bad change on `main` with a pull request. Until then, the next merge would deploy it again.
+
+GitHub allows a run to be repeated for 30 days. If the last good run is older, its image is gone, or no earlier run has a **Deploy** job, skip to the third step: merging the revert builds and deploys a new, working version.
+
+## Deploying by hand
+
+If GitHub Actions is unavailable, deploy from your own computer. Check out the commit to run, because the Compose file and Caddyfile are copied from your checkout. Its image must already be published.
+
+```bash
+ssh-add ~/.ssh/tally
+bin/deploy $SERVER $(git rev-parse HEAD)
+bin/smoke https://$SERVER
+```
