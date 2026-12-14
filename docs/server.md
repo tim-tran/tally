@@ -1,6 +1,6 @@
 # Setting up the server
 
-These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over plain HTTP. HTTPS through Caddy and automatic deployment are not set up yet, so nothing answers on port 443.
+These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices. At the end, the page opens at the server's address over HTTPS. Automatic deployment is not set up yet.
 
 Run commands on your own computer, from the root of this repository, unless a step says "on the server". Keep keys, the account number and the plan's end date out of this repository.
 
@@ -85,12 +85,12 @@ exit
 
 `enable` starts Docker whenever the server starts, and Docker then starts Tally. `usermod` lets the `ubuntu` user run Docker without `sudo`, from the next login.
 
-## 7. Add the Compose file, key and version
+## 7. Add the configuration, key and version
 
-Copy the Compose file to the server:
+Copy the Compose file and Caddy's configuration to the server:
 
 ```bash
-scp -i ~/.ssh/tally compose.yaml ubuntu@$SERVER:tally/
+scp -i ~/.ssh/tally compose.yaml Caddyfile ubuntu@$SERVER:tally/
 ```
 
 Find the version to run. It is the newest commit on `main` whose CI run has passed, because that run publishes the image:
@@ -101,12 +101,13 @@ gh run list --workflow CI --branch main --event push --status success --limit 1 
 
 Without the GitHub CLI, open the repository's **Actions** tab and copy the full commit from the newest passing run on `main`.
 
-Connect again. On the server, create the secret key and set the version, replacing `COMMIT` with the full commit:
+Connect again. On the server, create the secret key, then set the version and address. Replace `COMMIT` with the full commit and `ADDRESS` with the server's fixed address, without `https://`:
 
 ```bash
 cd ~/tally
 (umask 077 && echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" > .env)
 echo "TALLY_VERSION=COMMIT" >> .env
+echo "TALLY_ADDRESS=ADDRESS" >> .env
 ```
 
 `umask 077` makes the file readable by its owner only. The key exists only on this server. If it is lost, create a new one, which ends everyone's sessions.
@@ -121,26 +122,44 @@ docker compose up --detach
 docker compose ps
 ```
 
-The image is public, so Docker downloads it without signing in. If the page does not respond, read the log with `docker compose logs`.
+The images are public, so Docker downloads them without signing in. Caddy then gets a certificate from Let's Encrypt, which usually takes a few seconds. Let's Encrypt connects to the server to check the address, so port 80 or 443 must be open.
 
 On your computer:
 
 ```bash
-bin/smoke http://$SERVER
+bin/smoke https://$SERVER
 ```
 
-Then open `http://` followed by the address on a phone with Wi-Fi turned off, to check it from another network.
+This also fails if the certificate is not valid for the address. If it fails, read Caddy's log on the server with `docker compose logs caddy`. Fix the cause before trying again, because Let's Encrypt limits failed attempts.
+
+Check that HTTP redirects to HTTPS. This should show a `308` status and a `Location` starting with `https://`:
+
+```bash
+curl --silent --head http://$SERVER
+```
+
+Check that only Caddy is reachable from outside. On the server, `docker compose ps` should show `0.0.0.0:80` and `0.0.0.0:443` for `caddy`, and only `3000/tcp` for `app`. An address in front of the app's port would mean it is published. Trying port 3000 from outside does not prove this, because the AWS firewall blocks it either way.
+
+Then open `http://` followed by the address on a phone with Wi-Fi turned off, to check it from another network. The page should open over HTTPS without a warning.
 
 ## 9. Check that it survives a restart
 
-On the server:
+On your computer, show the certificate's issuer, serial number and end date:
+
+```bash
+openssl s_client -connect $SERVER:443 </dev/null 2>/dev/null | openssl x509 -noout -issuer -serial -enddate
+```
+
+The issuer should be Let's Encrypt, and the end date about six days away. Note the serial number, then restart the server. On the server:
 
 ```bash
 sudo reboot
 ```
 
-Wait a minute, then run `bin/smoke http://$SERVER` again without logging in to the server.
+Wait a minute, then run `bin/smoke https://$SERVER` again without logging in to the server. Show the certificate again: the serial number should be the same.
+
+The certificate and its private key are in a Docker volume named `tally_caddy_data`. Do not run `docker compose down --volumes`, which deletes it. Let's Encrypt issues at most five certificates a week for the same address, so deleting it repeatedly can leave the page without one.
 
 ## Running another version
 
-Change `TALLY_VERSION` in `~/tally/.env` on the server, then run `docker compose up --detach` in that folder. If `compose.yaml` has changed too, copy it again first, as in step 7.
+Change `TALLY_VERSION` in `~/tally/.env` on the server, then run `docker compose up --detach` in that folder. If `compose.yaml` or `Caddyfile` has changed too, copy both again first, as in step 7. After changing `Caddyfile`, also run `docker compose restart caddy`, because Caddy reads it only when it starts.
