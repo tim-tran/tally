@@ -23,6 +23,7 @@ One Rails page, with no database, React or Sidekiq until a later iteration needs
 1. Run the page in Docker locally.
 2. Create the server by hand, write down the steps, and deploy once manually.
 3. Deploy automatically when a change is merged. A deployment fails visibly if the page does not respond, and re-running the last good one restores it.
+4. Introduce Terraform to manage infrastructure.
 
 About a week after the first deployment, check that the certificate has renewed itself. Iteration 2 does not wait for this.
 
@@ -40,6 +41,5 @@ About a week after the first deployment, check that the certificate has renewed 
 
 ## Later
 
-- Create the server with Terraform instead of by hand
 - Undo an approved fix with an opposite entry that reopens the exception
 - Recognise records that were already imported. Until then, importing a file twice records it twice

@@ -4,6 +4,114 @@ These steps create Tally's server from nothing. [ADR 0003](adr/0003-one-small-se
 
 Run commands on your own computer, from the root of this repository, unless a step says "on the server". Keep keys, the account number and the plan's end date out of this repository.
 
+# Terraform Setup
+
+Terraform is the preferred way to setup the server. If you wish to set it up manually follow the _Manual Setup_ section below. Do NOT combine the two methods.
+
+## 1. Get ready
+Install Terraform
+```
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+terraform version
+```
+The version must be 1.17 or later.
+
+Log into AWS
+```
+aws login
+```
+
+## 2. S3 Bucket
+A `.tfstate` file stored in S3 acts as a record of which "real" AWS objects belong to this project.
+
+Create the S3 bucket.
+```
+BUCKET=tally-terraform-state-$(aws sts get-caller-identity --query Account --output text)
+aws s3api create-bucket --bucket $BUCKET --create-bucket-configuration LocationConstraint=us-east-2
+aws s3api put-public-access-block --bucket $BUCKET --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket $BUCKET --versioning-configuration Status=Enabled
+```
+
+Point Terraform to your S3 bucket:
+```
+echo "bucket = \"$BUCKET\"" > terraform/backend.hcl
+```
+
+Connect to the backend.
+```
+terraform -chdir=terraform init -backend-config=backend.hcl
+```
+
+## 3. Create the server
+First, validate it and review the plan.
+```
+terraform -chdir=terraform validate
+terraform -chdir=terraform plan
+```
+If you are creating from scratch, it should say: `5 to add, 0 to change, 0 to destroy`.
+
+Execute the plan:
+```
+terraform -chdir=terraform apply
+```
+Check the changes once more, then enter `yes`.
+
+## 4. Tell Github about the server
+```
+SERVER=$(terraform -chdir=terraform output -raw fixed_address)
+NEW=$(terraform -chdir=terraform output -raw server_id)
+IDENTITY=$(aws ec2 get-console-output --instance-id $NEW --latest --query Output --output text | tr -d '\r' | grep -o 'ssh-ed25519 AAAA[^ ]*' | tail -1)
+gh secret set SSH_KNOWN_HOSTS --env production --body "$SERVER $IDENTITY"
+gh secret set TALLY_ADDRESS --env production --body "$SERVER"
+```
+
+## 5. Deploy to it and test
+TODO: Add a deploy button to Github
+Test it:
+```
+bin/smoke https://$SERVER
+```
+
+## Rebuilding
+If you wish to rebuild the server while maintaining the IP address, remove the eip association first:
+```
+terraform -chdir=terraform state rm 'aws_eip_association.tally[0]' aws_instance.tally
+```
+Then set `attach_fixed_address = false` inside `terraform/terraform.tfvars` and repeat steps 3 to 5.
+
+Then switch attach the EIP to the new server. If Tally has a database, you MUST move its data to the new server now.
+
+Set `attach_fixed_address = true` inside `terraform/terraform.tfvars`.
+Then:
+```
+terraform -chdir=terraform apply
+```
+The plan should say: `1 to add, 0 to change, 0 to destroy`. Then type `yes`.
+
+Tell Github about the new server:
+```
+SERVER=$(terraform -chdir=terraform output -raw fixed_address)
+gh secret set TALLY_ADDRESS --env production --body "$SERVER"
+```
+
+Run the deploy job:
+TODO: Add a deploy button to Github
+
+Check the deploy works:
+```
+bin/smoke https://$SERVER
+```
+
+Final check:
+```
+terraform -chdir=terraform plan
+```
+It should say `No changes.`
+
+
+# Manual Setup
+
 ## 1. Prepare the AWS account
 
 1. Sign up for AWS and choose the **Free plan**. It ends after six months, or earlier if its credits run out. Note the end date somewhere private.
