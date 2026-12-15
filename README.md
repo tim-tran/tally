@@ -69,6 +69,7 @@ The other commands:
 1. Kafka live feed: duplicates, out-of-order events, bad messages set aside, replay without double-posting.
 2. Rules learned from approvals, month-end report.
 3. Agentic payroll review on the same ledger.
+4. Replace the REST API with a GraphQL API.
 
 ## Glossary
 - Ledger
