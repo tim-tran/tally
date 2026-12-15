@@ -30,6 +30,10 @@ _Avoid_: Settlement, batch
 One entry on the shop's bank statement.
 _Avoid_: Bank transaction
 
+**Import**:
+One file of records added to Tally at one time. Each import holds one kind of file: orders, processor activity or bank lines.
+_Avoid_: Upload, batch
+
 **Sale**:
 An order and a charge that agree, counted from the day of the order. An order with no charge is not yet a sale.
 _Avoid_: Order, when no charge has been found
