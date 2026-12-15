@@ -1,0 +1,2 @@
+# Copy to backend.hcl and fill in the name of the state bucket.
+bucket = "tally-terraform-state-123456789012"

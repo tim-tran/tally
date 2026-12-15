@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars and fill in. Use public keys only, from files ending in .pub.
+ssh_public_key       = "ssh-ed25519 AAAA... tally"
+deploy_public_key    = "ssh-ed25519 AAAA... tally-deploy"
+attach_fixed_address = false

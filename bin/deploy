@@ -25,20 +25,22 @@ ssh_options=(-o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=10)
 
 scp "${ssh_options[@]}" compose.yaml Caddyfile "ubuntu@$server:tally/"
 
-# Everything up to REMOTE runs on the server, with the version as $1.
-ssh "${ssh_options[@]}" "ubuntu@$server" bash -s -- "$version" <<'REMOTE'
+# Everything up to REMOTE runs on the server, with the version as $1 and the
+# server's address as $2.
+ssh "${ssh_options[@]}" "ubuntu@$server" bash -s -- "$version" "$server" <<'REMOTE'
 set -euo pipefail
 cd ~/tally
 
 # Download first. If this fails, the containers keep running as they were.
-TALLY_VERSION="$1" docker compose pull --quiet app
+TALLY_VERSION="$1" TALLY_ADDRESS="$2" docker compose pull --quiet app
 
-# Save the version, so that running Compose by hand later uses the same one.
+# Save the version and address, so that running Compose by hand later uses the same ones.
 # The new file replaces the old one in a single step, so the secret key can't be lost halfway.
 (
   umask 077
-  grep -v '^TALLY_VERSION=' .env > .env.new
+  grep -vE '^TALLY_(VERSION|ADDRESS)=' .env > .env.new
   echo "TALLY_VERSION=$1" >> .env.new
+  echo "TALLY_ADDRESS=$2" >> .env.new
 )
 mv .env.new .env
 

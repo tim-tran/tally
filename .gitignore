@@ -10,3 +10,8 @@
 !/tmp/.keep
 /public/assets
 /.server.local.sh
+
+/terraform/.terraform/
+/terraform/*.tfstate*
+/terraform/*.tfvars
+/terraform/backend.hcl
