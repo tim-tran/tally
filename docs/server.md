@@ -614,11 +614,11 @@ docker compose exec db psql --username tally tally_production
 
 Type `\dt` to list the tables and `\q` to leave. The app creates the database and applies any new changes to its tables each time its container starts, so nothing needs to be run by hand after a deployment.
 
-To check that data survives a restart, save a row, restart the app's container and then the server, and read it again:
+To check that data survives a restart, save a row, replace the containers and then restart the server, and read it again. New containers keep only what is in a named volume, and the new app container prepares the database again, as it does after a deployment:
 
 ```bash
 docker compose exec db psql --username tally tally_production --command "CREATE TABLE restart_check AS SELECT now() AS saved_at"
-docker compose restart app
+docker compose up --detach --force-recreate app db
 docker compose exec db psql --username tally tally_production --command "SELECT * FROM restart_check"
 sudo reboot
 ```
