@@ -48,19 +48,28 @@ Out: live bank connections, multiple currencies, multiple users, payroll review.
 Rails, PostgreSQL, Sidekiq, REST API, React, TypeScript, Docker, AWS, OpenTelemetry.
 
 ## Running locally
-You need Docker. This builds the production image and starts Tally at http://localhost:3000:
+You need Docker. This builds the production image and starts Tally at http://localhost:3000, with its own PostgreSQL database:
 
 ```bash
 bin/start
 ```
 
+The tests and `bin/rails server` need only the database. Start it first, and stop it when you're done. It keeps its data between runs:
+
+```bash
+docker compose -f compose.local.yaml up --detach db
+docker compose -f compose.local.yaml stop
+```
+
+It listens on port 5433, reachable from this computer only, so it doesn't clash with a PostgreSQL installed directly. `compose.local.yaml` holds its user and password.
+
 The other commands:
 
 | Command | What it does |
 |---|---|
-| `bin/ci` | Runs the tests, style checks and security scans. Needs the Ruby version in `.ruby-version`. |
-| `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly. |
-| `bin/smoke-image tally` | Checks that the image refuses to start without its secret key. |
+| `bin/ci` | Runs the tests, style checks and security scans. Needs the Ruby version in `.ruby-version` and the database. |
+| `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly, including that it can reach its database. |
+| `bin/smoke-image tally` | Checks that the image refuses to start without its secret key or its database password. |
 
 ## Running on a server
 [Setting up the server](docs/server.md) covers creating the server, starting Tally on it, deploying automatically and returning to an earlier version. Merging to `main` deploys with `bin/deploy`.

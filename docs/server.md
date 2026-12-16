@@ -1,10 +1,12 @@
 # Setting up the server
 
-[ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices behind Tally's server. This guide covers three tasks:
+[ADR 0003](adr/0003-one-small-server-runs-everything.md) explains the choices behind Tally's server, and [ADR 0004](adr/0004-the-database-runs-beside-the-app-without-backups.md) those behind its database. This guide covers three tasks:
 
 - [Setting up with Terraform](#setting-up-with-terraform): the preferred way to create the server when nothing exists yet. At the end, the page opens over HTTPS, and merging a change to `main` updates it.
 - [Rebuilding with Terraform](#rebuilding-with-terraform): replacing a running server with a new one at the same address, without losing the way back.
 - [Setting up by hand](#setting-up-by-hand): the same server created in the AWS console, for when Terraform can't be used.
+
+A server set up before Tally had a database needs [a few steps by hand](#adding-the-database-to-an-older-server) first. [Reaching the database](#reaching-the-database) shows how to look inside it.
 
 Use one method per server. Terraform doesn't know about a server created by hand, and it undoes changes made by hand to a server it created.
 
@@ -90,7 +92,7 @@ SERVER=$(terraform -chdir=terraform output -raw fixed_address)
 NEW=$(terraform -chdir=terraform output -raw server_id)
 ```
 
-`terraform/setup-server.sh` runs the first time the server starts. It installs Docker, creates the secret key on the server and allows GitHub's key, which it does last. Neither the secret key nor anything else secret passes through Terraform.
+`terraform/setup-server.sh` runs the first time the server starts. It adds a swap file, installs Docker, creates the secret key and the database password on the server, and allows GitHub's key, which it does last. Neither the secret key, the password nor anything else secret passes through Terraform.
 
 The server is protected twice. AWS refuses to delete it while termination protection is on, and Terraform refuses any plan that would delete or replace it.
 
@@ -105,11 +107,11 @@ echo "$IDENTITY"
 
 If it's empty, wait a minute and repeat both lines. Do this before the server restarts for the first time: AWS keeps only the newest 64 KB of the log, so the identity soon scrolls out of it.
 
-Trust the identity, and check that the startup script finished. Expect `status: done`, and a `.env` that only its owner can read (`-rw-------`):
+Trust the identity, and check that the startup script finished. Expect `status: done`, a `/swapfile` of `1024M`, and a `.env` that only its owner can read (`-rw-------`):
 
 ```bash
 echo "$SERVER $IDENTITY" >> ~/.ssh/known_hosts
-ssh -i ~/.ssh/tally ubuntu@$SERVER "cloud-init status --long; ls -l tally/.env"
+ssh -i ~/.ssh/tally ubuntu@$SERVER "cloud-init status --long; swapon --show; ls -l tally/.env"
 ```
 
 If the status is `error`, read `/var/log/cloud-init-output.log` on the server. Then check that a password login is refused. It should say `Permission denied (publickey)` without asking for a password:
@@ -164,7 +166,7 @@ It should say `No changes. Your infrastructure matches the configuration.`
 
 A new server starts beside the current one, on a temporary address, and is tested there. Then the fixed address moves to it, and the current server is stopped but kept for a week, so that the move can be undone. The page is unavailable for a minute or two at the switch, while the new server gets its certificate.
 
-If Tally has a database, stop: its data must be backed up and restored on the new server at the switch, with nothing recorded in between lost. These steps don't cover that yet.
+The new server starts with an empty database. Records on the current server are not copied, because every record can be imported again ([ADR 0004](adr/0004-the-database-runs-beside-the-app-without-backups.md)). Import them again after the switch. Once Tally holds records that cannot be imported again, stop: these steps don't cover moving them.
 
 ### Get ready
 
@@ -253,10 +255,10 @@ Read `IDENTITY` as in [checking the server's identity](#check-the-servers-identi
 
 ```bash
 echo "$TEMP $IDENTITY" >> ~/.ssh/known_hosts
-ssh -i ~/.ssh/tally ubuntu@$TEMP "cloud-init status --long; docker ps; ls -l tally/.env"
+ssh -i ~/.ssh/tally ubuntu@$TEMP "cloud-init status --long; docker ps; swapon --show; ls -l tally/.env"
 ```
 
-Expect `status: done`, no containers yet, and a `.env` that only its owner can read.
+Expect `status: done`, no containers yet, a `/swapfile` of `1024M`, and a `.env` that only its owner can read.
 
 ### Deploy to the temporary address
 
@@ -444,6 +446,8 @@ exit
 
 `enable` starts Docker whenever the server starts, and Docker then starts Tally. `usermod` lets the `ubuntu` user run Docker without `sudo`, from the next login.
 
+Connect again and add a swap file, as in [adding the database to an older server](#adding-the-database-to-an-older-server).
+
 ### 7. Add the configuration, key and version
 
 Copy the Compose file and Caddy's configuration to the server:
@@ -465,11 +469,12 @@ Connect again. On the server, create the secret key, then set the version and ad
 ```bash
 cd ~/tally
 (umask 077 && echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" > .env)
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> .env
 echo "TALLY_VERSION=COMMIT" >> .env
 echo "TALLY_ADDRESS=ADDRESS" >> .env
 ```
 
-`umask 077` makes the file readable by its owner only. The key exists only on this server. If it is lost, create a new one, which ends everyone's sessions.
+`umask 077` makes the file readable by its owner only. The key and password exist only on this server. If the key is lost, create a new one, which ends everyone's sessions. The database takes its password from this file only when its volume is first created, so don't change it afterwards.
 
 ### 8. Start Tally
 
@@ -497,7 +502,7 @@ Check that HTTP redirects to HTTPS. This should show a `308` status and a `Locat
 curl --silent --head http://$SERVER
 ```
 
-Check that only Caddy is reachable from outside. On the server, `docker compose ps` should show `0.0.0.0:80` and `0.0.0.0:443` for `caddy`, and only `3000/tcp` for `app`. An address in front of the app's port would mean it is published. Trying port 3000 from outside does not prove this, because the AWS firewall blocks it either way.
+Check that only Caddy is reachable from outside. On the server, `docker compose ps` should show `0.0.0.0:80` and `0.0.0.0:443` for `caddy`, only `3000/tcp` for `app` and only `5432/tcp` for `db`. An address in front of the app's or the database's port would mean it is published. Trying port 3000 from outside does not prove this, because the AWS firewall blocks it either way.
 
 Then open `http://` followed by the address on a phone with Wi-Fi turned off, to check it from another network. The page should open over HTTPS without a warning.
 
@@ -517,7 +522,7 @@ sudo reboot
 
 Wait a minute, then run `bin/smoke https://$SERVER` again without logging in to the server. Show the certificate again: the serial number should be the same.
 
-The certificate and its private key are in a Docker volume named `tally_caddy_data`. Do not run `docker compose down --volumes`, which deletes it. Let's Encrypt issues at most five certificates a week for the same address, so deleting it repeatedly can leave the page without one.
+The certificate and its private key are in a Docker volume named `tally_caddy_data`, and the database in one named `tally_db_data`. Do not run `docker compose down --volumes`, which deletes both. Let's Encrypt issues at most five certificates a week for the same address, so deleting it repeatedly can leave the page without one.
 
 ### 10. Let GitHub deploy
 
@@ -575,6 +580,57 @@ ssh -i ~/.ssh/tally ubuntu@$SERVER "sed -i '/ tally-deploy\$/d' ~/.ssh/authorize
 ```
 
 To replace the key, remove the old one and repeat this step from the beginning.
+
+## Adding the database to an older server
+
+A server set up before Tally had a database lacks its password and a swap file. Terraform does not add them, because the startup script runs only on a new server. Add both before merging the change that adds the database. Without the password, the deployment fails before changing anything on the server.
+
+On the server:
+
+```bash
+sudo fallocate --length 1G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo "/swapfile none swap sw 0 0" | sudo tee --append /etc/fstab
+swapon --show
+cd ~/tally
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> .env
+grep -c POSTGRES_PASSWORD .env
+```
+
+`swapon --show` should list `/swapfile` with a size of `1024M`, and `grep` should print `1`. Run the commands once: repeating them adds a second line to `/etc/fstab` and a second password to `.env`. The line in `/etc/fstab` turns the swap file on after each restart.
+
+After the next deployment, check that the database keeps its data, as in [reaching the database](#reaching-the-database).
+
+## Reaching the database
+
+The database is reachable only from the app's container, so connect through Docker on the server:
+
+```bash
+cd ~/tally
+docker compose exec db psql --username tally tally_production
+```
+
+Type `\dt` to list the tables and `\q` to leave. The app creates the database and applies any new changes to its tables each time its container starts, so nothing needs to be run by hand after a deployment.
+
+To check that data survives a restart, save a row, restart the app's container and then the server, and read it again:
+
+```bash
+docker compose exec db psql --username tally tally_production --command "CREATE TABLE restart_check AS SELECT now() AS saved_at"
+docker compose restart app
+docker compose exec db psql --username tally tally_production --command "SELECT * FROM restart_check"
+sudo reboot
+```
+
+Wait a minute, connect again, and repeat the `SELECT`, which should show the same time. Then remove the row's table:
+
+```bash
+cd ~/tally
+docker compose exec db psql --username tally tally_production --command "DROP TABLE restart_check"
+```
+
+To see how much memory each container uses, run `docker stats --no-stream`. `free -h` shows how much of the swap file is in use. If swap is in use most of the time, the server is too small: see ADR 0004.
 
 ## Repeating the newest deployment
 
