@@ -65,14 +65,15 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             .
 
-      - name: Check that it needs its secret key
+      - name: Check that it needs its secret key and database password
         run: bin/smoke-image "$IMAGE"
 
+      # With a database, as on the server, so that this also checks that it prepares the database.
       - name: Start it
         run: |
           SECRET_KEY_BASE=$(openssl rand -hex 64)
           export SECRET_KEY_BASE
-          docker run --detach --name tally --env SECRET_KEY_BASE --publish 127.0.0.1:3000:3000 "$IMAGE"
+          TALLY_IMAGE="$IMAGE" docker compose -f compose.local.yaml up --detach --no-build app
           # Wait for the server to accept requests before checking its pages.
           curl --silent --show-error --output /dev/null --max-time 5 \
             --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/up
@@ -80,9 +81,9 @@ jobs:
       - name: Check that it responds
         run: bin/smoke http://localhost:3000
 
-      - name: Show the app's log
+      - name: Show the logs
         if: failure()
-        run: docker logs tally
+        run: docker compose -f compose.local.yaml logs
 
       # Push the image that was just checked. A rebuild could differ from it.
       - name: Publish the image

@@ -16,6 +16,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Holds the certificate and its private key, so that a new container does not need new ones.
       - caddy_data:/data
+    networks:
+      - web
     restart: unless-stopped
     logging:
       driver: local
@@ -25,11 +27,54 @@ services:
     image: ghcr.io/tim-tran/tally:${TALLY_VERSION:?set it in .env to the commit to run}
     environment:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    # The only container on both networks, so the only one that can reach the database.
+    networks:
+      - web
+      - db
+    # Start once the database accepts connections, so that preparing it does not fail.
+    depends_on:
+      db:
+        condition: service_healthy
     # Start again after a crash or a server restart, unless it was stopped on purpose.
     restart: unless-stopped
     # Docker's default log grows until the disk is full. This one discards old entries.
     logging:
       driver: local
 
+  # Reachable only by the app, at db:5432. There are no backups: see ADR 0004.
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: tally
+      # Used only when the volume is empty. Changing it in .env later does not change the database's.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    # The server's 1 GB of memory is shared with Caddy and the app. The defaults
+    # reserve 128 MB for caching data and allow 100 connections; the app needs a few.
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20"]
+    volumes:
+      # From Postgres 18 the data lives below this folder, not in /var/lib/postgresql/data.
+      - db_data:/var/lib/postgresql
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "tally"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging:
+      driver: local
+
+# Caddy and the app share web; the app and the database share db. Caddy, the only
+# container that faces the internet, cannot reach the database.
+networks:
+  web:
+  # Internal: the database has no route to the internet, which it never needs.
+  db:
+    internal: true
+
 volumes:
   caddy_data:
+  # The database's files. Like caddy_data, it survives new containers and restarts.
+  db_data:

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Build the production image and run it at http://localhost:3000. Ctrl+C stops it.
+# Build the production image and run it with its database at http://localhost:3000.
+# Ctrl+C stops it. The database keeps its records for next time.
 
 set -e
 cd "$(dirname "$0")/.."
-
-docker build --tag tally .
 
 # A new key each time is fine locally. A real server needs one that stays the same,
 # or everyone's sessions would end at each restart.
@@ -13,6 +12,5 @@ export SECRET_KEY_BASE
 
 echo "Starting Tally at http://localhost:3000 (Ctrl+C to stop)"
 
-# --env with only a name passes the value on without showing it in the process list.
-# 127.0.0.1 keeps the page reachable from this computer only.
-exec docker run --rm --env SECRET_KEY_BASE --publish 127.0.0.1:3000:3000 tally
+# Starts the database first, because the app depends on it.
+exec docker compose -f compose.local.yaml up --build app

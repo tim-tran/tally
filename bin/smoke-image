@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check that an image refuses to start without its secret key.
+# Check that an image refuses to start without its secret key or its database password.
 #
 #   bin/smoke-image tally
 
@@ -8,25 +8,39 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 
-container=$(docker run --detach "$1") || exit 1
-trap 'docker rm --force "$container" >/dev/null' EXIT
+image="$1"
+failed=0
 
-# An image without the check would keep running, so stop waiting after 30 seconds.
-for _ in {1..30}; do
-  running=$(docker inspect --format '{{.State.Running}}' "$container")
-  [ "$running" = false ] && break
-  sleep 1
-done
+# expect_refusal MISSING GIVEN: start the image with only GIVEN set, and expect it to stop
+# saying that MISSING is missing. Setting GIVEN makes sure MISSING is the reason it stops.
+expect_refusal() {
+  local missing="$1" given="$2" container running exit_code logs
 
-exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$container")
-logs=$(docker logs "$container" 2>&1)
+  container=$(docker run --detach --env "$given=placeholder" "$image") || exit 1
 
-if [ "$running" != false ]; then
-  echo "FAIL  the image started without a secret key"
-  exit 1
-elif [ "$exit_code" = 0 ] || [[ "$logs" != *"SECRET_KEY_BASE is missing"* ]]; then
-  echo "FAIL  the image stopped (exit code $exit_code) without saying the secret key is missing"
-  exit 1
-fi
+  # An image without the check would keep running, so stop waiting after 30 seconds.
+  for _ in {1..30}; do
+    running=$(docker inspect --format '{{.State.Running}}' "$container")
+    [ "$running" = false ] && break
+    sleep 1
+  done
 
-echo "ok    the image refuses to start without a secret key"
+  exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$container")
+  logs=$(docker logs "$container" 2>&1)
+  docker rm --force "$container" >/dev/null
+
+  if [ "$running" != false ]; then
+    echo "FAIL  the image started without $missing"
+    failed=1
+  elif [ "$exit_code" = 0 ] || [[ "$logs" != *"$missing is missing"* ]]; then
+    echo "FAIL  the image stopped (exit code $exit_code) without saying $missing is missing"
+    failed=1
+  else
+    echo "ok    the image refuses to start without $missing"
+  fi
+}
+
+expect_refusal SECRET_KEY_BASE POSTGRES_PASSWORD
+expect_refusal POSTGRES_PASSWORD SECRET_KEY_BASE
+
+exit $failed
