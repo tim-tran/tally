@@ -11,12 +11,12 @@ fi
 image="$1"
 failed=0
 
-# expect_refusal NAME OTHER: start the image with only OTHER set, and expect it to stop
-# saying that NAME is missing. Setting OTHER makes sure NAME is the reason it stops.
+# expect_refusal MISSING GIVEN: start the image with only GIVEN set, and expect it to stop
+# saying that MISSING is missing. Setting GIVEN makes sure MISSING is the reason it stops.
 expect_refusal() {
-  local name="$1" other="$2" container running exit_code logs
+  local missing="$1" given="$2" container running exit_code logs
 
-  container=$(docker run --detach --env "$other=placeholder" "$image") || exit 1
+  container=$(docker run --detach --env "$given=placeholder" "$image") || exit 1
 
   # An image without the check would keep running, so stop waiting after 30 seconds.
   for _ in {1..30}; do
@@ -30,13 +30,13 @@ expect_refusal() {
   docker rm --force "$container" >/dev/null
 
   if [ "$running" != false ]; then
-    echo "FAIL  the image started without $name"
+    echo "FAIL  the image started without $missing"
     failed=1
-  elif [ "$exit_code" = 0 ] || [[ "$logs" != *"$name is missing"* ]]; then
-    echo "FAIL  the image stopped (exit code $exit_code) without saying $name is missing"
+  elif [ "$exit_code" = 0 ] || [[ "$logs" != *"$missing is missing"* ]]; then
+    echo "FAIL  the image stopped (exit code $exit_code) without saying $missing is missing"
     failed=1
   else
-    echo "ok    the image refuses to start without $name"
+    echo "ok    the image refuses to start without $missing"
   fi
 }
 
