@@ -1,0 +1,10 @@
+#!/bin/bash -e
+# Runs in the container before its command. When that command starts the server, first
+# create the database if it is missing and apply any new migrations, so that a new version
+# never runs against an old schema. Any other command, such as a rake task, runs as it is.
+
+if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  ./bin/rails db:prepare
+fi
+
+exec "${@}"

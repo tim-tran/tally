@@ -3,7 +3,7 @@
 
 # Build and run the production image:
 # docker build -t tally .
-# docker run --rm -p 3000:3000 -e SECRET_KEY_BASE=$(openssl rand -hex 64) tally
+# bin/start runs it with a database. See compose.local.yaml.
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
 ARG RUBY_VERSION=4.0.10
@@ -57,6 +57,9 @@ USER 1000:1000
 # Copy built artifacts: gems, application
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
+
+# Prepares the database before the server starts. See the script.
+ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
 # Start the server by default, this can be overwritten at runtime
 EXPOSE 3000

@@ -1,4 +1,5 @@
-# Runs Tally's database on this computer, for development and the tests:
+# Runs Tally on this computer. bin/start runs the app and its database. The tests and
+# development need only the database:
 #
 #   docker compose -f compose.local.yaml up --detach db
 #
@@ -7,6 +8,22 @@
 name: tally-local
 
 services:
+  # The production image, as the server runs it. TALLY_IMAGE picks an image already built,
+  # as CI does. Otherwise it is built from this checkout and named tally.
+  app:
+    build: .
+    image: ${TALLY_IMAGE:-tally}
+    environment:
+      # Taken from the shell that runs Compose. bin/start sets it.
+      - SECRET_KEY_BASE
+      - POSTGRES_PASSWORD=tally
+    ports:
+      - "127.0.0.1:3000:3000"
+    # Start once the database accepts connections, so that preparing it does not fail.
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:18
     environment:
