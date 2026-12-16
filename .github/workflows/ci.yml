@@ -21,6 +21,21 @@ jobs:
     name: Tests, style and security
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The same database as compose.local.yaml, so that config/database.yml finds it.
+    # GitHub waits for its health check before starting the steps.
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: tally
+          POSTGRES_PASSWORD: tally
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready --username tally"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1

@@ -1,0 +1,32 @@
+# Development and test use the database in compose.local.yaml. Start it with:
+#   docker compose -f compose.local.yaml up --detach db
+# Production uses the db container in compose.yaml. DATABASE_URL, if set, overrides these.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  # One connection for each Puma thread.
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 3 } %>
+
+# Reachable only from this computer, and holding only invented data, so a fixed password is fine.
+local: &local
+  <<: *default
+  host: 127.0.0.1
+  port: 5433
+  username: tally
+  password: tally
+
+development:
+  <<: *local
+  database: tally_development
+
+test:
+  <<: *local
+  database: tally_test
+
+production:
+  <<: *default
+  host: db
+  database: tally_production
+  username: tally
+  # Checked at startup by config/initializers/postgres_password.rb.
+  password: <%= ENV["POSTGRES_PASSWORD"] %>

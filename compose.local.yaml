@@ -1,0 +1,30 @@
+# Runs Tally's database on this computer, for development and the tests:
+#
+#   docker compose -f compose.local.yaml up --detach db
+#
+# The server uses compose.yaml instead.
+
+name: tally-local
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      # Reachable only from this computer, and holding only invented data, so a fixed password is fine.
+      POSTGRES_USER: tally
+      POSTGRES_PASSWORD: tally
+    # 5433 rather than Postgres's usual 5432, so that it does not clash with a Postgres
+    # installed on this computer. 127.0.0.1 keeps it reachable from this computer only.
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # From Postgres 18 the data lives below this folder, not in /var/lib/postgresql/data.
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "tally"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  db_data:
