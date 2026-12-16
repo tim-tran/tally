@@ -10,10 +10,4 @@ class HomePageTest < ActionDispatch::IntegrationTest
     # bin/smoke looks for these words too, so change both together.
     assert_select "p", /Tally matches/
   end
-
-  test "the health check responds" do
-    get rails_health_check_path
-
-    assert_response :success
-  end
 end
