@@ -583,7 +583,7 @@ To replace the key, remove the old one and repeat this step from the beginning.
 
 ## Adding the database to an older server
 
-A server set up before Tally had a database lacks its password and a swap file. Terraform does not add them, because the startup script runs only on a new server. Add both before merging the change that adds the database. Without the password, the deployment fails before changing anything on the server.
+A server set up before Tally had a database lacks its password and a swap file. Terraform does not add them, because the startup script runs only on a new server. Add both before merging the change that adds the database. Without the password, the deployment fails before any container changes, and the current version keeps running.
 
 On the server:
 
