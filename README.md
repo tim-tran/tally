@@ -54,20 +54,20 @@ You need Docker. This builds the production image and starts Tally at http://loc
 bin/start
 ```
 
-The tests and `bin/rails server` need only the database. Start it first, and stop it when you're done. It keeps its data between runs:
+The tests and `bin/rails server` need only the database, which `bin/setup` and `bin/ci` start. It keeps its data between runs. Stop it when you're done:
 
 ```bash
-docker compose -f compose.local.yaml up --detach db
 docker compose -f compose.local.yaml stop
 ```
 
-It listens on port 5433, reachable from this computer only, so it doesn't clash with a PostgreSQL installed directly. `compose.local.yaml` holds its user and password.
+It listens on port 5433, reachable from this computer only, so it doesn't clash with a PostgreSQL installed directly. It needs no password.
 
 The other commands:
 
 | Command | What it does |
 |---|---|
-| `bin/ci` | Runs the tests, style checks and security scans. Needs the Ruby version in `.ruby-version` and the database. |
+| `bin/setup` | Installs the gems, starts the database and prepares it, then starts the app at http://localhost:3000. `--skip-server` stops before the app. |
+| `bin/ci` | Runs `bin/setup --skip-server`, then the tests, style checks and security scans. Needs Docker and the Ruby version in `.ruby-version`. |
 | `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly, including that it can reach its database. |
 | `bin/smoke-image tally` | Checks that the image refuses to start without its secret key or its database password. |
 

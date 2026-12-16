@@ -1,7 +1,5 @@
-# Runs Tally on this computer. bin/start runs the app and its database. The tests and
-# development need only the database:
-#
-#   docker compose -f compose.local.yaml up --detach db
+# Runs Tally on this computer and in CI. bin/start runs the app and its database.
+# bin/setup starts only the database, which is all the tests and development need.
 #
 # The server uses compose.yaml instead.
 
@@ -16,7 +14,8 @@ services:
     environment:
       # Taken from the shell that runs Compose. bin/start sets it.
       - SECRET_KEY_BASE
-      - POSTGRES_PASSWORD=tally
+      # The app refuses to start without one, and the database accepts any.
+      - POSTGRES_PASSWORD=unused
     ports:
       - "127.0.0.1:3000:3000"
     # Start once the database accepts connections, so that preparing it does not fail.
@@ -26,10 +25,12 @@ services:
 
   db:
     image: postgres:18
+    # config/database.yml connects to this user and port for development and the tests.
     environment:
-      # Reachable only from this computer, and holding only invented data, so a fixed password is fine.
       POSTGRES_USER: tally
-      POSTGRES_PASSWORD: tally
+      # Any password is accepted. It is reachable from this computer only and holds only
+      # invented data, so a password would protect nothing.
+      POSTGRES_HOST_AUTH_METHOD: trust
     # 5433 rather than Postgres's usual 5432, so that it does not clash with a Postgres
     # installed on this computer. 127.0.0.1 keeps it reachable from this computer only.
     ports:
@@ -38,7 +39,7 @@ services:
       # From Postgres 18 the data lives below this folder, not in /var/lib/postgresql/data.
       - db_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "--username", "tally"]
+      test: ["CMD-SHELL", "pg_isready --username $${POSTGRES_USER}"]
       interval: 2s
       timeout: 5s
       retries: 15
