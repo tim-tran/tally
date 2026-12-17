@@ -40,6 +40,19 @@ RSpec.describe "Importing an orders file" do
     ])
   end
 
+  it "imports the sample orders file, whose orders the sample processor file charges" do
+    importer = import(Rails.root.join("samples/orders.csv").read, file_name: "orders.csv")
+
+    expect(importer.errors).to be_empty
+    # The amounts of charges ch_001 to ch_003 in the sample processor file. ord_1004 has no charge.
+    expect(importer.import.orders.order(:order_id).pluck(:order_id, :amount_cents)).to eq([
+      [ "ord_1001", 100_00 ],
+      [ "ord_1002", 50_00 ],
+      [ "ord_1003", 80_00 ],
+      [ "ord_1004", 36_00 ]
+    ])
+  end
+
   it "skips empty lines and rows whose fields are all empty" do
     importer = import(header + <<~CSV)
 

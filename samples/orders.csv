@@ -1,0 +1,5 @@
+order_id,date,customer,description,amount
+ord_1001,2026-11-02,Mira Thornwood,Healing potion,100.00
+ord_1002,2026-11-02,Bram Ashby,Night vision tonic,50.00
+ord_1003,2026-11-03,Odalys Fenn,"Elixir of focus, large",80.00
+ord_1004,2026-11-05,Tamsin Reed,Sleeping draught,36.00
