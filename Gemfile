@@ -8,6 +8,8 @@ gem "propshaft"
 gem "puma", ">= 5.0"
 # Use PostgreSQL as the database for Active Record
 gem "pg", "~> 1.6"
+# Reads imported files. Ruby no longer includes it by default [https://github.com/ruby/csv]
+gem "csv"
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 # gem "bcrypt", "~> 3.1.7"
