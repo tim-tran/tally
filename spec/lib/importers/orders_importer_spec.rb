@@ -40,16 +40,17 @@ RSpec.describe "Importing an orders file" do
     ])
   end
 
-  it "imports the sample orders file, whose orders the sample processor file charges" do
-    importer = import(Rails.root.join("samples/orders.csv").read, file_name: "orders.csv")
+  it "imports the sample orders file" do
+    importer = import(Rails.root.join("samples/orders.csv").read)
 
     expect(importer.errors).to be_empty
-    # The amounts of charges ch_001 to ch_003 in the sample processor file. ord_1004 has no charge.
-    expect(importer.import.orders.order(:order_id).pluck(:order_id, :amount_cents)).to eq([
-      [ "ord_1001", 100_00 ],
-      [ "ord_1002", 50_00 ],
-      [ "ord_1003", 80_00 ],
-      [ "ord_1004", 36_00 ]
+    # The first three have the dates and amounts of charges ch_001 to ch_003 in the processor
+    # activity example of #18, which the sample processor file will follow. ord_1004 has no charge.
+    expect(importer.import.orders.order(:order_id).pluck(:order_id, :date, :amount_cents)).to eq([
+      [ "ord_1001", Date.new(2026, 11, 2), 100_00 ],
+      [ "ord_1002", Date.new(2026, 11, 2), 50_00 ],
+      [ "ord_1003", Date.new(2026, 11, 3), 80_00 ],
+      [ "ord_1004", Date.new(2026, 11, 5), 36_00 ]
     ])
   end
 
