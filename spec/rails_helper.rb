@@ -70,3 +70,7 @@ RSpec.configure do |config|
   # arbitrary gems may also be filtered via:
   # config.filter_gems_from_backtrace("gem name")
 end
+
+# Lets one expectation check that several counts stay the same:
+#   expect { ... }.to not_change(Import, :count).and not_change(Order, :count)
+RSpec::Matchers.define_negated_matcher :not_change, :change
