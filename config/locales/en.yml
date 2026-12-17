@@ -29,3 +29,9 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    attributes:
+      order:
+        # Rails removes "_id" from names by default, which would make this "Order".
+        order_id: "Order id"
+        amount_cents: "Amount"
