@@ -1,10 +1,10 @@
-require "test_helper"
+require "rails_helper"
 
-class HomePageTest < ActionDispatch::IntegrationTest
-  test "the home page introduces Tally" do
+RSpec.describe "Home page", type: :request do
+  it "introduces Tally" do
     get root_path
 
-    assert_response :success
+    expect(response).to have_http_status(:ok)
     assert_select "title", "Tally"
     assert_select "h1", "Tally"
     # bin/smoke looks for these words too, so change both together.
