@@ -18,11 +18,17 @@ RSpec.describe "Importing an orders file" do
   end
 
   it "saves an import and its orders" do
-    importer = import(header + <<~CSV)
+    csv = header + <<~CSV
       ORD-001,2024-06-01,John Doe,Red potion,0.29
       ORD-002,2024-06-02,Jane Doe,"Blue potion, large",100.05
       ORD-003,2024-06-03,John Crow,Invisibility potion,12345.67
     CSV
+
+    importer = nil
+    # Also catches rows saved outside the returned import, such as a second import.
+    expect { importer = import(csv) }
+      .to change(Order, :count).by(3)
+      .and change(Import, :count).by(1)
 
     expect(importer.errors).to be_empty
     expect(importer.import.reload).to have_attributes(
@@ -37,6 +43,20 @@ RSpec.describe "Importing an orders file" do
       [ "ORD-001", Date.new(2024, 6, 1), "John Doe", "Red potion", 29 ],
       [ "ORD-002", Date.new(2024, 6, 2), "Jane Doe", "Blue potion, large", 100_05 ],
       [ "ORD-003", Date.new(2024, 6, 3), "John Crow", "Invisibility potion", 12345_67 ]
+    ])
+  end
+
+  it "imports the sample orders file" do
+    importer = import(Rails.root.join("samples/orders.csv").read)
+
+    expect(importer.errors).to be_empty
+    # The first three have the dates and amounts of charges ch_001 to ch_003 in the processor
+    # activity example of #18, which the sample processor file will follow. ord_1004 has no charge.
+    expect(importer.import.orders.order(:order_id).pluck(:order_id, :date, :amount_cents)).to eq([
+      [ "ord_1001", Date.new(2026, 11, 2), 100_00 ],
+      [ "ord_1002", Date.new(2026, 11, 2), 50_00 ],
+      [ "ord_1003", Date.new(2026, 11, 3), 80_00 ],
+      [ "ord_1004", Date.new(2026, 11, 5), 36_00 ]
     ])
   end
 
