@@ -6,7 +6,7 @@
 - [Rebuilding with Terraform](#rebuilding-with-terraform): replacing a running server with a new one at the same address, without losing the way back.
 - [Setting up by hand](#setting-up-by-hand): the same server created in the AWS console, for when Terraform can't be used.
 
-A server set up before Tally had a database needs [a few steps by hand](#adding-the-database-to-an-older-server) first. [Reaching the database](#reaching-the-database) shows how to look inside it.
+A server set up before Tally had a database needs [a few steps by hand](#adding-the-database-to-an-older-server) first. [Reaching the database](#reaching-the-database) shows how to look inside it, and [importing a file](#importing-a-file) how to add records to it.
 
 Use one method per server. Terraform doesn't know about a server created by hand, and it undoes changes made by hand to a server it created.
 
@@ -631,6 +631,27 @@ docker compose exec db psql --username tally tally_production --command "DROP TA
 ```
 
 To see how much memory each container uses, run `docker stats --no-stream`. `free -h` shows how much of the swap file is in use. If swap is in use most of the time, the server is too small: see ADR 0004.
+
+## Importing a file
+
+`bin/import` sends a file from your computer to the import task in the app's container. The file passes through SSH on standard input, so it is never written to the server's disk. Check the file first by [importing it locally](../README.md#importing-files), which lists the same problems without touching the server.
+
+Set `$SERVER` to the server's address, as when setting it up, then:
+
+```bash
+bin/import orders samples/orders.csv $SERVER
+```
+
+The first line of output names where the file is going. If it says "the copy on this computer", `$SERVER` was empty, so set it and run the command again. The server's identity must already be in `~/.ssh/known_hosts`, and the command asks for the passphrase of `~/.ssh/tally`. To use another key, set `TALLY_SSH_KEY` to its path.
+
+A valid file prints how many orders were added. A rejected file prints every problem, saves nothing and exits with status 1. Importing the same file twice records it twice, and there is no way to undo an import yet.
+
+To check what has been imported, run this on the server:
+
+```bash
+cd ~/tally
+docker compose exec db psql --username tally tally_production --command "SELECT id, kind, file_name, row_count, created_at FROM imports ORDER BY id"
+```
 
 ## Repeating the newest deployment
 
