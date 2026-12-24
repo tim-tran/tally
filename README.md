@@ -70,6 +70,31 @@ The other commands:
 | `bin/ci` | Runs `bin/setup --skip-server`, then the tests, style checks and security scans. Needs Docker and the Ruby version in `.ruby-version`. |
 | `bin/smoke http://localhost:3000` | Checks that a running copy responds correctly, including that it can reach its database. |
 | `bin/smoke-image tally` | Checks that the image refuses to start without its secret key or its database password. |
+| `bin/import KIND FILE [SERVER]` | Imports a file, into the development database or, given a server, into Tally on it. See [Importing files](#importing-files). |
+
+## Importing files
+Records reach Tally as CSV files, one kind of record per file. Only orders can be imported so far. `samples/` has a file of invented records for each kind.
+
+To import a file into the development database, the one `bin/rails server` uses, start the database with `bin/setup` and run:
+
+```bash
+bin/import orders samples/orders.csv
+```
+
+It prints how many orders it added. If any row is invalid, nothing from the file is saved. Instead it lists every problem, each with its line number and reason, counting the header as line 1, and exits with status 1. Fix the file and import it again. Importing the same file twice records it twice.
+
+An orders file must have exactly this header, with no spaces:
+
+```text
+order_id,date,customer,description,amount
+```
+
+- Every field is required. Quote a field that contains a comma: `"Elixir of focus, large"`.
+- `date` is a calendar date in YYYY-MM-DD form, such as `2026-11-02`.
+- `amount` is in dollars, with at most two decimal places and no sign, symbol or thousands separator, such as `12.50`.
+- Empty lines are skipped.
+
+Try a file here before [importing it on the server](docs/server.md#importing-a-file).
 
 ## Running on a server
 [Setting up the server](docs/server.md) covers creating the server, starting Tally on it, deploying automatically and returning to an earlier version. Merging to `main` deploys with `bin/deploy`.
