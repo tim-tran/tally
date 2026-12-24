@@ -18,11 +18,17 @@ RSpec.describe "Importing an orders file" do
   end
 
   it "saves an import and its orders" do
-    importer = import(header + <<~CSV)
+    csv = header + <<~CSV
       ORD-001,2024-06-01,John Doe,Red potion,0.29
       ORD-002,2024-06-02,Jane Doe,"Blue potion, large",100.05
       ORD-003,2024-06-03,John Crow,Invisibility potion,12345.67
     CSV
+
+    importer = nil
+    # Also catches rows saved outside the returned import, such as a second import.
+    expect { importer = import(csv) }
+      .to change(Order, :count).by(3)
+      .and change(Import, :count).by(1)
 
     expect(importer.errors).to be_empty
     expect(importer.import.reload).to have_attributes(
