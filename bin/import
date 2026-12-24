@@ -34,9 +34,13 @@ fi
 
 name="$(basename "$file")"
 
+# Say where, because an unset $SERVER silently means this computer.
 if [ -z "$server" ]; then
+  echo "Importing $name into the copy on this computer" >&2
   FILE_NAME="$name" exec bin/rails "import:$kind" < "$file"
 fi
+
+echo "Importing $name into Tally on $server" >&2
 
 # Refuse a server whose identity is not already known. Unlike bin/deploy, this may ask
 # for the key's passphrase. -T gives the task the file's bytes, not a terminal.
